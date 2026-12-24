@@ -4,7 +4,7 @@
 // (for example empty ID, negative hours, or invalid score)
 public class InvalidPlayerDataException : GameLibraryException
 {
-    public InvalidPlayerDataException(string message) : base(message)
+    public InvalidPlayerDataException(string message): base(message)
     {
     }
 }
