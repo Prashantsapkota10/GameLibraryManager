@@ -1,19 +1,70 @@
 ﻿namespace GameLibraryManager.Utilities;
 
-/*centralizes console input parsing so invalid user input (letters instead of numbers)
- doesnt crash the application with FormatException*/
+/* handles console input safely
+typing back cancels, closing the stream throws EndOfStreamException*/
 public static class ConsoleInputHelper
 {
-    public static string ReadRequiredString(string prompt)
+    private const string CancelCommand = "back";
+
+    // shared read helper for cancel/EOF checks
+    private static string ReadLineOrThrow()
+    {
+        string? input = Console.ReadLine();
+        if (input is null)
+            throw new EndOfStreamException("Console input stream closed by user ") ;
+
+        if (input.Trim().Equals(CancelCommand, StringComparison.OrdinalIgnoreCase))
+            throw new OperationCanceledException("User requested to go back  ");
+
+        return input;
+    }
+
+    public static string ReadRequiredString(string prompt, int maxLength = 0)
     {
         while (true)
         {
-            Console.Write(prompt) ;
-            string? input = Console.ReadLine() ;
-            if (!string.IsNullOrWhiteSpace(input))
-                return input.Trim();
+            Console.Write($"{prompt} (or type 'back' to cancel): ");
+            string input = ReadLineOrThrow().Trim();
 
-            Console.WriteLine("Input cant be empty, Please Try again .") ;
+            if (string.IsNullOrWhiteSpace(input))
+            {
+                Console.WriteLine("Input cannot be empty. Please try again.");
+                continue;
+            }
+
+            if (maxLength > 0 && input.Length > maxLength)
+            {
+                Console.WriteLine($"Input is too long (maximum {maxLength} characters). Please try again.");
+                continue;
+            }
+
+            return input;
+        }
+    }
+
+    // reads input and runs validator
+    // null means valid
+    public static string ReadValidatedString(string prompt, Func<string, string?> validator)
+    {
+        while (true)
+        {
+            Console.Write($"{prompt} (or type 'back' to cancel): ");
+            string input = ReadLineOrThrow().Trim();
+
+            if (string.IsNullOrWhiteSpace(input))
+            {
+                Console.WriteLine("Input cannot be empty. Please try again.");
+                continue;
+            }
+
+            string? error = validator(input);
+            if (error is not null)
+            {
+                Console.WriteLine(error);
+                continue;
+            }
+
+            return input;
         }
     }
 
@@ -21,11 +72,17 @@ public static class ConsoleInputHelper
     {
         while (true)
         {
-            Console.Write(prompt);
-            string? input = Console.ReadLine();
+            Console.Write($"{prompt} (or type 'back' to cancel): ");
+            string input = ReadLineOrThrow().Trim();
 
-            if (double.TryParse(input, out double value) && !double.IsNaN(value) && !double.IsInfinity(value) && value >= 0)
+            // reject NaN/Infinity and negative numbers
+            if (double.TryParse(input, out double value)
+                && !double.IsNaN(value)
+                && !double.IsInfinity(value)
+                && value >= 0)
+            {
                 return value;
+            }
 
             Console.WriteLine("Please enter a valid non-negative number (e.g., 12.5).");
         }
@@ -35,8 +92,10 @@ public static class ConsoleInputHelper
     {
         while (true)
         {
-            Console.Write(prompt);
-            string? input = Console.ReadLine();
+            Console.Write($"{prompt} (or type 'back' to cancel): ");
+            string input = ReadLineOrThrow().Trim();
+
+            // whole numbers only, no negatives
 
             if (int.TryParse(input, out int value) && value >= 0)
                 return value;
@@ -49,13 +108,22 @@ public static class ConsoleInputHelper
     {
         while (true)
         {
-            Console.Write(prompt) ;
-            string? input = Console.ReadLine();
+            Console.Write(prompt);
+            string input = ReadLineOrThrow().Trim();
 
             if (int.TryParse(input, out int value) && value >= min && value <= max)
-                return value ;
+                return value;
 
-            Console.WriteLine($"Please enter a number between {min} and {max}.") ;
+            Console.WriteLine($"Please enter a number between {min} and {max}.");
         }
+    }
+
+    // wait for enter so user can read output
+    public static void Pause()
+    {
+        Console.WriteLine("\nPress Enter to continue...");
+        string? line = Console.ReadLine();
+        if (line is null)
+            throw new EndOfStreamException("Console input stream closed by user.");
     }
 }
