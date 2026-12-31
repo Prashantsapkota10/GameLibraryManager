@@ -2,9 +2,12 @@
 
 namespace GameLibraryManager.Interfaces;
 
-// specialized repository contract for player Data
-// Exposes storage path for diagnostic/logging purposes while inheriting generic load/Save
-public interface IPlayerRepository : IRepository<Player>
+// player repo interface,
+//adds a backup hook before bad records get dropped on load
+public interface IPlayerRepository :IRepository<Player>
 {
     string StoragePath{get;}
+
+    // keep a copy before touching the file
+    void BackupExistingFile(string reason);
 }
